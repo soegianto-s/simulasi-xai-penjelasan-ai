@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi XAI — Penjelasan AI (Explainable AI): Risiko Diabetes</title>
+<style>
+  .viz-root {
+    --surface-1: #1a1a19; --plane: #0d0d0d; --text-primary: #ffffff; --text-secondary: #c3c2b7;
+    --text-muted: #898781; --gridline: #2c2c2a; --axis: #383835;
+    --border: rgba(255,255,255,0.10); --series-1: #3987e5; --series-2: #199e70;
+    --series-5: #9085e9; --series-6: #e66767;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--plane); color: var(--text-primary);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--plane); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 20px; margin-bottom: 20px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--text-secondary); font-size: 13px; }
+  .badge { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border);
+           border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+  .tabs { display: inline-flex; gap: 4px; background: var(--surface-1); border: 1px solid var(--border);
+          border-radius: 10px; padding: 4px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tabs button { background: none; border: none; color: var(--text-secondary); font: inherit; font-size: 13px;
+                 font-weight: 500; padding: 7px 16px; border-radius: 7px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--text-primary); background: rgba(57,135,229,0.14);
+                                       box-shadow: inset 0 -2px 0 var(--series-1); }
+  .panel { display: none; gap: 16px; align-items: start; }
+  .panel.active { display: block; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card + .card { margin-top: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .card h3 .hint { color: var(--text-muted); font-weight: 400; }
+  .card canvas { width: 100%; background: var(--plane);
+      border: 1px solid var(--border); border-radius: 10px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+  .tile .lbl { font-size: 11px; color: var(--text-muted); }
+  .tile .val { font-size: 18px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .dlt { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .ctl { display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 150px 56px 1fr; gap: 8px; align-items: center; }
+  .row label { font-size: 12px; color: var(--text-secondary); }
+  .row output { font-size: 12px; color: var(--text-primary); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--series-1); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  button.act { background: none; border: 1px solid var(--border); color: var(--text-primary); font: inherit;
+               font-size: 12px; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+  button.act:hover { border-color: var(--text-muted); }
+  button.act.primary { border-color: rgba(57,135,229,0.55); color: var(--series-1); }
+  button.act.on { background: rgba(57,135,229,0.16); border-color: rgba(57,135,229,0.7); color: var(--text-primary); }
+  button.act:disabled { opacity: 0.45; cursor: not-allowed; }
+  .seg { display: inline-flex; gap: 4px; background: var(--plane); border: 1px solid var(--border);
+         border-radius: 8px; padding: 3px; }
+  .seg button { background: none; border: none; color: var(--text-secondary); font: inherit; font-size: 12px;
+                padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .seg button.on { background: rgba(57,135,229,0.16); color: var(--text-primary); }
+  .status { font-size: 12.5px; color: var(--text-secondary); line-height: 1.7; background: var(--plane);
+            border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+  .status.err { border-color: rgba(230,103,103,0.6); color: #f0b4b4; }
+  .status.ok { border-color: rgba(25,158,112,0.6); }
+  .teori { margin-top: 16px; }
+  .teori h3 { font-size: 14px; color: var(--text-primary); margin: 20px 0 8px; font-weight: 600; }
+  .teori h3:first-child { margin-top: 0; }
+  .teori h4 { font-size: 12.5px; color: var(--text-secondary); margin: 16px 0 6px; font-weight: 600; }
+  .teori p, .teori li { font-size: 13px; color: var(--text-secondary); line-height: 1.75; margin: 8px 0; }
+  .teori b { color: var(--text-primary); font-weight: 600; }
+  .teori ul, .teori ol { padding-left: 20px; }
+  .eq { background: var(--plane); border: 1px solid var(--border); border-radius: 10px;
+        padding: 14px 18px; overflow-x: auto; margin: 10px 0; font-size: 15px; }
+  .note { border-left: 2px solid var(--series-1); background: rgba(57,135,229,0.07);
+          padding: 10px 14px; margin: 12px 0; font-size: 12.5px; color: var(--text-secondary);
+          line-height: 1.7; border-radius: 0 8px 8px 0; }
+  .mis { border-left: 2px solid var(--series-6); background: rgba(230,103,103,0.08);
+         padding: 10px 14px; margin: 12px 0; font-size: 12.5px; color: var(--text-secondary);
+         line-height: 1.7; border-radius: 0 8px 8px 0; }
+  .ref { border-left: 2px solid var(--text-muted); background: rgba(255,255,255,0.03);
+         padding: 10px 14px; margin: 12px 0; font-size: 12.5px; color: var(--text-secondary);
+         line-height: 1.7; border-radius: 0 8px 8px 0; }
+  .teori a { color: var(--series-1); text-decoration: none; border-bottom: 1px solid rgba(57,135,229,0.4); }
+  .lang { display: inline-block; font-size: 11px; color: var(--text-muted); border: 1px solid var(--border);
+          border-radius: 999px; padding: 2px 10px; margin: 4px 0 0; }
+  pre.code { background: var(--plane); border: 1px solid var(--border); border-radius: 10px;
+             padding: 12px 0; overflow-x: auto; margin: 8px 0 14px; }
+  pre.code code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+                  font-size: 12px; line-height: 1.65; color: var(--text-secondary); }
+  .ln { display: block; padding: 0 16px 0 12px; white-space: pre; }
+  .ln .no { display: inline-block; width: 28px; margin-right: 14px; text-align: right;
+            color: var(--text-muted); font-variant-numeric: tabular-nums; user-select: none; }
+  .ln b { color: var(--series-1); font-weight: 600; }
+  .ln .cmt { color: var(--text-muted); }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; color: var(--text-secondary); margin: 10px 0; }
+  table.cmp th, table.cmp td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+  table.cmp th { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+  ul.hasil { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.9; }
+  ul.hasil li b { color: var(--text-primary); }
+  ul.hasil .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+  footer { margin-top: 26px; font-size: 11px; color: var(--text-muted); line-height: 1.7; }
+  footer a { color: var(--series-1); }
+  /* ---- khusus XAI: diagram batang kontribusi ---- */
+  .bargrid { display: grid; gap: 6px; margin: 6px 0; }
+  .barrow { display: grid; grid-template-columns: 130px 1fr 74px; gap: 10px; align-items: center; }
+  .barrow .blab { font-size: 12px; color: var(--text-secondary); text-align: right; }
+  .barrow .bval { font-size: 12px; color: var(--text-primary); text-align: right; font-variant-numeric: tabular-nums; }
+  .bartrack { position: relative; height: 18px; background: rgba(255,255,255,0.04); border-radius: 4px; overflow: hidden; }
+  .bartrack::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--text-muted); }
+  .barfill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .barfill.pos { background: var(--series-6); }
+  .barfill.neg { background: var(--series-2); }
+  .barfill.neu { background: var(--series-1); }
+  .legend { font-size: 11.5px; color: var(--text-muted); line-height: 1.8; }
+  .legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .predbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .predchip { font-size: 20px; font-weight: 700; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--border); }
+  .predchip.tinggi { color: #f0b4b4; border-color: rgba(230,103,103,0.6); background: rgba(230,103,103,0.10); }
+  .predchip.rendah { color: #9edcc3; border-color: rgba(25,158,112,0.6); background: rgba(25,158,112,0.10); }
+  .probbar { flex: 1; min-width: 220px; height: 22px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 999px; position: relative; overflow: hidden; }
+  .probfill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--series-2), #e8c832 55%, var(--series-6)); }
+  .probthr { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; }
+  .probthr-lbl { position: absolute; top: 24px; font-size: 10px; color: var(--text-muted); transform: translateX(-50%); white-space: nowrap; }
+  .tree { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; line-height: 2.0; color: var(--text-secondary); }
+  .tree b { color: var(--text-primary); }
+  .tree .leaf-h { color: #f0b4b4; font-weight: 700; }
+  .tree .leaf-l { color: #9edcc3; font-weight: 700; }
+  .nnbox { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+  .nnlayer { background: var(--plane); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; text-align: center; line-height: 1.7; }
+  .nnlayer b { color: var(--text-primary); }
+  .nnarrow { font-size: 18px; color: var(--text-muted); }
+  .cf-big { font-size: 15px; color: var(--text-primary); line-height: 1.8; }
+  .cf-big b { color: var(--series-1); }
+  .subpanel { display: none; }
+  .subpanel.active { display: block; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</head>
+<body class="viz-root">
+<a href="index.html" download="simulasi-xai-penjelasan-ai.html" style="display:block;text-align:center;background:#3987e5;color:#fff;font-weight:700;font-size:16px;padding:14px 18px;text-decoration:none">Unduh kode sumber (index.html)</a>
+<div class="wrap">
+
+  <header>
+    <h1>Simulasi XAI — Penjelasan AI (Explainable AI)</h1>
+    <span class="sub">Model boleh pintar, tapi harus bisa menjelaskan alasannya: SHAP, LIME, counterfactual, dan Grad-CAM pada satu kasus yang sama</span>
+    <span class="badge">Sistem Cerdas · Bab 9–12 · Topik Lanjutan</span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button id="tab-demo" role="tab" aria-selected="true">Demo Prediksi</button>
+    <button id="tab-shap" role="tab" aria-selected="false">Kontribusi Fitur (SHAP)</button>
+    <button id="tab-metode" role="tab" aria-selected="false">Metode Penjelasan</button>
+    <button id="tab-transparan" role="tab" aria-selected="false">Transparan vs Kotak Hitam</button>
+    <button id="tab-gradcam" role="tab" aria-selected="false">Grad-CAM</button>
+    <button id="tab-teori" role="tab" aria-selected="false">Teori &amp; Kode</button>
+  </div>
+
+  <!-- ================= TAB 1: DEMO ================= -->
+  <section class="panel active" id="panel-demo">
+    <div class="card">
+      <h3>Kasus: prediksi risiko diabetes <span class="hint">— satu pasien mainan, lima fitur. Geser slider dan lihat prediksi + penjelasan berubah langsung</span></h3>
+      <div class="predbox">
+        <span class="predchip rendah" id="pred-chip">Risiko Rendah</span>
+        <div class="probbar"><div class="probfill" id="prob-fill" style="width:10%"></div><div class="probthr" id="prob-thr" style="left:50%"></div><div class="probthr-lbl" id="prob-thr-lbl" style="left:50%">ambang 0,50</div></div>
+        <span style="font-size:13px;color:var(--text-secondary)" id="pred-teks">probabilitas 10,0&nbsp;%</span>
+      </div>
+      <div class="status" id="demo-status" style="margin-top:12px"></div>
+    </div>
+    <div class="stats">
+      <div class="tile"><div class="lbl">Prediksi model</div><div class="val" id="st-prediksi">Risiko Rendah</div><div class="dlt">di atas ambang = risiko tinggi</div></div>
+      <div class="tile"><div class="lbl">Probabilitas risiko</div><div class="val" id="st-prob">–</div><div class="dlt">sigmoid dari skor logit</div></div>
+      <div class="tile"><div class="lbl">Fitur paling berpengaruh</div><div class="val" id="st-top" style="font-size:15px">–</div><div class="dlt" id="st-top-dlt">kontribusi terbesar pada pasien ini</div></div>
+      <div class="tile"><div class="lbl">Jarak counterfactual</div><div class="val" id="st-cf" style="font-size:15px">–</div><div class="dlt" id="st-cf-dlt">perubahan minimal satu fitur agar keputusan berbalik</div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Parameter pasien — geser dan lihat hasilnya langsung berubah</h3>
+      <div class="ctl">
+        <div class="row"><label for="sl-glukosa">Glukosa puasa (mg/dL)</label><output id="ov-glukosa">110</output><input id="sl-glukosa" type="range" min="70" max="200" step="1" value="110"></div>
+        <div class="row"><label for="sl-bmi">BMI (kg/m²)</label><output id="ov-bmi">26,0</output><input id="sl-bmi" type="range" min="15" max="40" step="0.5" value="26"></div>
+        <div class="row"><label for="sl-usia">Usia (tahun)</label><output id="ov-usia">45</output><input id="sl-usia" type="range" min="20" max="80" step="1" value="45"></div>
+        <div class="row"><label for="sl-tekanan">Tekanan darah sistolik (mmHg)</label><output id="ov-tekanan">125</output><input id="sl-tekanan" type="range" min="90" max="180" step="1" value="125"></div>
+        <div class="row"><label>Riwayat keluarga diabetes</label><output id="ov-riwayat">tidak</output><span class="seg" id="seg-riwayat">
+          <button data-v="0" class="on">Tidak</button><button data-v="1">Ya</button>
+        </span></div>
+        <div class="row"><label for="sl-ambang">Ambang keputusan</label><output id="ov-ambang">0,50</output><input id="sl-ambang" type="range" min="0.10" max="0.90" step="0.05" value="0.50"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Model mainan di balik layar adalah <b>regresi logistik</b> dengan bobot tetap (ditampilkan lengkap di bawah). Setiap slider mengubah satu fitur; probabilitas, prediksi, dan semua penjelasan di tab lain dihitung ulang dari model yang sama — tidak ada angka yang dikarang. Coba naikkan glukosa ke 160 dan lihat apa yang terjadi; lalu naikkan ambang ke 0,80 dan lihat apakah keputusannya berubah.</p>
+      <div class="btns">
+        <button class="act" id="btn-sehat">Pasien contoh: sehat</button>
+        <button class="act" id="btn-berisiko">Pasien contoh: berisiko</button>
+        <button class="act" id="btn-batas">Pasien contoh: di dekat ambang</button>
+      </div>
+    </div>
+    <div class="card teori">
+      <h3>Model mainan yang dipakai di seluruh simulasi ini</h3>
+      <p>Semua penjelasan di halaman ini dihitung dari <b>satu model yang sama</b> — regresi logistik dengan bobot tetap. Fitur dulu dibakukan terhadap nilai acuan (rata-rata populasi mainan), lalu dikalikan bobotnya:</p>
+      <div class="eq" data-plain="zᵢ = (xᵢ − acuanᵢ) / skalaᵢ &nbsp;·&nbsp; logit = w₀ + Σ wᵢ·zᵢ &nbsp;·&nbsp; p = 1 / (1 + e^(−logit))">$$ z_i = \frac{x_i - \text{acuan}_i}{\text{skala}_i} \qquad \text{logit} = w_0 + \sum_i w_i\, z_i \qquad p = \frac{1}{1 + e^{-\text{logit}}} $$</div>
+      <table class="cmp">
+        <tr><th>Fitur</th><th>Acuan</th><th>Skala</th><th>Bobot w</th><th>Arti bobot</th></tr>
+        <tr><td>Glukosa puasa</td><td>100 mg/dL</td><td>30</td><td><b>+1,10</b></td><td>glukosa 30 poin di atas acuan menaikkan logit 1,10</td></tr>
+        <tr><td>BMI</td><td>23 kg/m²</td><td>5</td><td><b>+0,80</b></td><td>BMI 5 poin di atas acuan menaikkan logit 0,80</td></tr>
+        <tr><td>Usia</td><td>40 tahun</td><td>15</td><td><b>+0,50</b></td><td>usia 15 tahun di atas acuan menaikkan logit 0,50</td></tr>
+        <tr><td>Tekanan darah</td><td>120 mmHg</td><td>20</td><td><b>+0,60</b></td><td>tekanan 20 poin di atas acuan menaikkan logit 0,60</td></tr>
+        <tr><td>Riwayat keluarga</td><td>0 (tidak)</td><td>1</td><td><b>+0,70</b></td><td>ada riwayat keluarga menaikkan logit 0,70</td></tr>
+        <tr><td>Konstanta w₀</td><td>—</td><td>—</td><td><b>−1,20</b></td><td>skor dasar bila semua fitur tepat di acuan</td></tr>
+      </table>
+      <div class="mis"><b>⚠️ Ini model mainan edukasi, BUKAN model medis sungguhan.</b> Bobot di atas ditentukan penulis untuk keperluan belajar — bukan hasil pelatihan pada data pasien nyata, bukan alat diagnosis, dan tidak boleh dipakai untuk keputusan kesehatan siapa pun. Nilai "risiko" di sini hanya peluang keluaran rumus di atas. Tujuannya satu: menunjukkan <i>cara kerja penjelasan AI</i>, bukan memprediksi diabetes.</div>
+      <div class="note"><b>Eksperimen:</b> (1) Atur pasien berisiko, lalu turunkan glukosa sedikit demi sedikit — pada angka berapa keputusan berbalik? (2) Naikkan ambang ke 0,80 — apakah pasien yang sama tetap "risiko tinggi"? (3) Bandingkan: menaikkan BMI 5 poin vs menaikkan usia 15 tahun — mana yang lebih menggeser probabilitas, dan mengapa? (Jawabannya ada di bobot.)</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 2: KONTRIBUSI FITUR (SHAP) ================= -->
+  <section class="panel" id="panel-shap">
+    <div class="card">
+      <h3>Kontribusi tiap fitur untuk pasien ini <span class="hint">— ala SHAP: seberapa besar tiap fitur menggeser prediksi dari rata-rata</span></h3>
+      <div class="bargrid" id="shap-bars"></div>
+      <p class="legend"><span class="sw" style="background:#e66767"></span>merah = mendorong risiko <b>naik</b> &nbsp; <span class="sw" style="background:#199e70"></span>hijau = menekan risiko <b>turun</b> &nbsp;·&nbsp; panjang batang = besar kontribusi (dalam satuan logit) &nbsp;·&nbsp; garis tengah = nol</p>
+      <div class="status" id="shap-status"></div>
+    </div>
+    <div class="card">
+      <h3>Waterfall: dari nilai dasar ke skor akhir <span class="hint">— penjumlahan kontribusi harus sama persis dengan skor akhir</span></h3>
+      <div id="waterfall"></div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Untuk model linear seperti regresi logistik ini, nilai SHAP tiap fitur <b>persis sama</b> dengan bobot × selisih fitur dari acuannya — jadi waterfall di atas bukan perkiraan, melainkan perhitungan eksak. Pada model yang lebih rumit (mis. random forest), nilai SHAP harus dihitung dengan cara yang dijelaskan di tab Teori &amp; Kode.</p>
+    </div>
+    <div class="card teori">
+      <h3>Cara membaca diagram kontribusi</h3>
+      <p>Bayangkan prediksi "rata-rata" untuk populasi mainan ini: bila semua fitur tepat di nilai acuan, skor logitnya −1,20 — itu <b>nilai dasar (base value)</b>, setara probabilitas <b>23,1&nbsp;%</b>. Setiap fitur pasien ini lalu <b>menggeser</b> skor itu: glukosa di atas acuan menggeser ke atas, BMI di bawah acuan menggeser ke bawah, dan seterusnya. Jumlah semua geseran + nilai dasar = skor akhir pasien — persis, tanpa sisa.</p>
+      <p>Itulah ide SHAP: <b>kontribusi = seberapa besar fitur ini menggeser prediksi dari rata-rata</b>. Fitur dengan batang terpanjang adalah yang paling menentukan keputusan untuk pasien ini — dan fitur itu bisa berbeda untuk tiap pasien. Karena itulah penjelasan SHAP disebut <b>lokal</b>: ia menjelaskan <i>pasien ini</i>, bukan model secara umum.</p>
+      <div class="note"><b>Eksperimen:</b> (1) Atur semua slider tepat di nilai acuan (glukosa 100, BMI 23, usia 40, tekanan 120, riwayat tidak) — semua batang harus lenyap dan probabilitas tepat 23,1&nbsp;%. (2) Naikkan hanya glukosa ke 190 — batang mana yang memanjang, dan berapa jumlah akhirnya? (3) Turunkan BMI ke 16 — apakah batangnya berubah hijau, dan apakah itu masuk akal secara medis? (Hati-hati: BMI sangat rendah pun bukan "sehat" — model mainan ini tidak tahu itu.)</div>
+      <div class="mis"><b>⚠️ Batasan yang jujur:</b> kontribusi di sini dihitung dalam satuan <b>logit</b>, bukan dalam persen probabilitas — karena probabilitas adalah fungsi non-linear (sigmoid) dari logit, geseran logit yang sama bisa berarti perubahan probabilitas yang berbeda tergantung posisi awalnya. Itulah sebabnya waterfall ditampilkan dalam logit, lalu diubah ke probabilitas hanya di langkah terakhir.</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 3: METODE PENJELASAN ================= -->
+  <section class="panel" id="panel-metode">
+    <div class="card">
+      <h3>Pilih metode penjelasan <span class="hint">— ketiganya dihitung dari model mainan yang sama, untuk pasien yang sama</span></h3>
+      <div class="btns">
+        <span class="seg" id="seg-metode">
+          <button data-v="shap" class="on">SHAP global</button>
+          <button data-v="lime">LIME lokal</button>
+          <button data-v="cf">Counterfactual</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="subpanel active" id="sub-shap">
+      <div class="card">
+        <h3>SHAP global: fitur mana yang paling penting <i>secara umum</i>? <span class="hint">— rata-rata |kontribusi| pada 20 pasien sintetis</span></h3>
+        <div class="bargrid" id="shap-global-bars"></div>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Ini <b>penjelasan global</b>: bukan untuk satu pasien, melainkan rangkuman seluruh data mainan (20 pasien sintetis, lihat tab Transparan vs Kotak Hitam). Glukosa memimpin karena bobotnya terbesar <i>dan</i> variasinya lebar. Perhatikan bedanya dengan tab sebelumnya: di sana yang dijelaskan satu pasien, di sini yang dijelaskan modelnya.</p>
+      </div>
+    </div>
+
+    <div class="subpanel" id="sub-lime">
+      <div class="card">
+        <h3>LIME: model linear lokal di sekitar pasien ini <span class="hint">— "di dekat titik ini, model berperilaku seperti garis lurus dengan kemiringan …"</span></h3>
+        <div class="bargrid" id="lime-bars"></div>
+        <div class="status" id="lime-status"></div>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Cara kerja LIME: ambil 80 "pasien tetangga" di sekitar pasien ini (fitur digoyang sedikit secara acak, seed tetap sehingga hasilnya bisa diulang), tanyakan prediksi model untuk masing-masing, lalu pasang <b>garis lurus (regresi linear)</b> yang paling cocok — tetangga yang lebih dekat diberi bobot lebih besar. Kemiringan garis itulah penjelasan lokalnya. Karena model kita memang linear dalam logit, kemiringan LIME di sini mendekati bobot asli — pada model sungguhan yang berliku-liku, LIME hanya setia <i>di dekat</i> titik ini.</p>
+        <div class="note"><b>Kesetiaan (fidelity):</b> R² di atas mengukur seberapa baik garis lurus lokal itu meniru model asli pada 80 tetangga. R² mendekati 1 berarti penjelasan lokalnya bisa dipercaya; R² rendah berarti model terlalu berliku untuk diringkas satu garis lurus di sekitar titik ini — penjelasannya tetap ditampilkan, tetapi jangan terlalu dipercaya.</div>
+      </div>
+    </div>
+
+    <div class="subpanel" id="sub-cf">
+      <div class="card">
+        <h3>Counterfactual: apa yang harus berubah supaya keputusan berbalik? <span class="hint">— perubahan minimal pada SATU fitur saja</span></h3>
+        <div class="cf-big" id="cf-utama"></div>
+        <table class="cmp" id="cf-tabel"></table>
+        <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">"Jarak" diukur relatif terhadap rentang slider fitur itu — supaya perubahan 28 poin glukosa (rentang 130) bisa dibandingkan adil dengan perubahan 1 poin BMI (rentang 25). Counterfactual yang baik harus <b>dekat</b> (mudah dicapai), <b>masuk akal</b> (riwayat keluarga tidak bisa diubah — dan memang tidak pernah ditawarkan di sini), dan <b>hanya mengubah sedikit hal</b> (di sini dibatasi satu fitur).</p>
+        <div class="mis"><b>⚠️ Batasan yang jujur:</b> counterfactual ini dihitung dari model mainan, bukan dari tubuh manusia. Menurunkan glukosa 28 poin tidak semudah menggeser slider — dan model ini tidak tahu apakah perubahan itu aman atau mungkin. Counterfactual menjawab pertanyaan matematika ("apa yang harus berubah di dalam model"), bukan memberi saran medis.</div>
+      </div>
+    </div>
+    <div class="card teori">
+      <h3>Tiga metode, tiga pertanyaan berbeda</h3>
+      <table class="cmp">
+        <tr><th>Metode</th><th>Pertanyaan yang dijawab</th><th>Sifat</th><th>Rujukan</th></tr>
+        <tr><td><b>SHAP</b></td><td>"Fitur mana yang menggeser prediksi ini, dan seberapa besar?"</td><td>Lokal per pasien (ada juga versi global); penjumlahan pas</td><td>Lundberg &amp; Lee, 2017</td></tr>
+        <tr><td><b>LIME</b></td><td>"Di dekat pasien ini, model berperilaku seperti apa?"</td><td>Lokal; pendekatan garis lurus; punya skor kesetiaan (R²)</td><td>Ribeiro dkk., 2016</td></tr>
+        <tr><td><b>Counterfactual</b></td><td>"Apa yang harus berubah supaya keputusannya berbalik?"</td><td>Resep perubahan minimal; paling berguna untuk tindakan</td><td>Wachter dkk., 2017</td></tr>
+      </table>
+      <div class="note"><b>Eksperimen:</b> (1) Pilih pasien berisiko, bandingkan penjelasan SHAP dan LIME — apakah fitur teratasnya sama? Mengapa bisa berbeda? (2) Lihat counterfactual-nya, lalu terapkan sendiri perubahan itu di tab Demo — apakah keputusan benar-benar berbalik? (3) Geser ambang ke 0,80 — bagaimana counterfactual minimalnya berubah?</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 4: TRANSPARAN VS KOTAK HITAM ================= -->
+  <section class="panel" id="panel-transparan">
+    <div class="card">
+      <h3>Model transparan: pohon keputusan kecil <span class="hint">— semua aturannya bisa dibaca di sini, tidak ada yang disembunyikan</span></h3>
+      <div class="tree">
+        <b>Aturan 1:</b> jika glukosa ≥ 126 mg/dL &nbsp;→&nbsp; <span class="leaf-h">RISIKO TINGGI</span><br>
+        <b>Aturan 2:</b> jika tidak, dan BMI ≥ 30 <i>dan</i> usia ≥ 50 &nbsp;→&nbsp; <span class="leaf-h">RISIKO TINGGI</span><br>
+        <b>Aturan 3:</b> jika tidak, dan tekanan ≥ 140 <i>dan</i> ada riwayat keluarga &nbsp;→&nbsp; <span class="leaf-h">RISIKO TINGGI</span><br>
+        <b>Aturan 4:</b> jika tidak ada yang cocok &nbsp;→&nbsp; <span class="leaf-l">RISIKO RENDAH</span>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Empat aturan, selesai. Seorang dokter bisa menghafalnya, mengujinya di kepala, dan membantahnya bila ada aturan yang salah. Itulah <b>keterjelasan (interpretability)</b>: modelnya sendiri <i>adalah</i> penjelasannya.</p>
+      <div class="status" id="pohon-hasil"></div>
+    </div>
+    <div class="card">
+      <h3>Model kotak hitam: regresi logistik + jaringan saraf mini <span class="hint">— skor keluar, alasan tidak keluar</span></h3>
+      <div class="nnbox">
+        <div class="nnlayer"><b>Regresi logistik</b><br>5 fitur → skor logit<br>bobot terlihat (tab Demo)</div>
+        <span class="nnarrow">dan</span>
+        <div class="nnlayer"><b>Jaringan saraf mini</b><br>5 fitur → 3 unit tersembunyi (tanh) → skor<br>bobot dalam: 5×3 + 3 = 18 angka</div>
+        <span class="nnarrow">→</span>
+        <div class="nnlayer"><b>Yang terlihat:</b><br>hanya <b>probabilitas</b><br>alasan di dalam: <b>tidak</b></div>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Jaringan saraf mini ini punya 18 bobot yang saling berinteraksi lewat fungsi tanh — tidak ada satu bobot pun yang bisa dibaca sebagai "pengaruh glukosa". Untuk menjelaskan keputusannya, kita <i>membutuhkan</i> SHAP/LIME/counterfactual dari tab sebelumnya. Itulah bedanya dengan pohon di atas: pohon <i>tidak butuh</i> penjelasan tambahan, kotak hitam <i>wajib</i> dijelaskan dari luar.</p>
+      <div class="status" id="nn-hasil"></div>
+    </div>
+    <div class="card">
+      <h3>Trade-off: akurasi vs keterjelasan <span class="hint">— dihitung langsung dari 20 pasien sintetis di bawah (seed tetap, bisa diulang)</span></h3>
+      <table class="cmp" id="akurasi-tabel"></table>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Akurasi di sini memakai <b>label mainan</b>: label tiap pasien sintetis dibangkitkan dari model logistik yang sama (peluang = probabilitas model, lalu diundi dengan seed tetap) — jadi regresi logistik punya "keuntungan kandang" karena labelnya memang berasal darinya. Pohon dan jaringan saraf dinilai pada data yang sama. Pada data nyata, urutannya bisa berbeda — dan selisih beberapa persen akurasi sering kali <b>lebih kecil</b> daripada nilai keterjelasan yang hilang.</p>
+    </div>
+    <div class="card">
+      <h3>Data mainan: 20 pasien sintetis <span class="hint">— dibangkitkan dengan seed tetap 20261128; label diundi dari probabilitas model logistik</span></h3>
+      <div style="overflow-x:auto"><table class="cmp" id="data-tabel"></table></div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Kolom "Pohon", "Logistik", "Saraf" adalah prediksi masing-masing model pada pasien itu (ambang 0,50 untuk kedua model skor). Tanda ✗ menandai prediksi yang salah dibanding label. Perhatikan: tidak ada model yang sempurna — labelnya sendiri mengandung unsur undian, seperti halnya data medis nyata yang mengandung ketidakpastian.</p>
+    </div>
+    <div class="card teori">
+      <h3>Jadi, mana yang dipakai?</h3>
+      <p>Aturan praktisnya: <b>bila model transparan sudah cukup akurat, pakai yang transparan</b> — tidak perlu menjelaskan apa yang memang sudah jelas. Bila kotak hitam jauh lebih akurat (mis. pada citra medis, di mana pohon keputusan tidak mampu), pakai kotak hitam <b>ditambah</b> penjelasan pasca-hoc (SHAP/LIME/Grad-CAM) — dan tetap uji apakah penjelasannya setia. Di dunia medis, keterjelasan sering kali bukan hiasan, melainkan <b>syarat</b>: dokter harus bisa mempertanggungjawabkan keputusan di depan pasien.</p>
+    </div>
+  </section>
+
+  <!-- ================= TAB 5: GRAD-CAM ================= -->
+  <section class="panel" id="panel-gradcam">
+    <div class="card">
+      <h3>Grad-CAM: daerah mana yang "dilihat" model? <span class="hint">— analogi visual pada grid 8 × 8 skematis paru-paru</span></h3>
+      <canvas id="cv-gradcam" width="520" height="520" style="max-width:520px;display:block;margin:0 auto"></canvas>
+      <div class="btns" style="margin-top:12px;justify-content:center">
+        <span class="seg" id="seg-kasus">
+          <button data-v="0" class="on">Kasus 1 — bercak di paru kanan</button>
+          <button data-v="1">Kasus 2 — pola merata</button>
+        </span>
+      </div>
+      <div class="status" id="gradcam-status" style="text-align:center"></div>
+    </div>
+    <div class="stats">
+      <div class="tile"><div class="lbl">Skor kelas "temuan"</div><div class="val" id="st-gc-skor">–</div><div class="dlt">dari peta aktivasi grid (dihitung di halaman ini)</div></div>
+      <div class="tile"><div class="lbl">Keputusan (ambang 0,50)</div><div class="val" id="st-gc-keputusan" style="font-size:15px">–</div><div class="dlt">temuan / tidak ada temuan</div></div>
+      <div class="tile"><div class="lbl">Sel di atas ambang</div><div class="val" id="st-gc-sel">–</div><div class="dlt">dari 64 sel grid</div></div>
+      <div class="tile"><div class="lbl">Sel terpanas</div><div class="val" id="st-gc-panas" style="font-size:15px">–</div><div class="dlt">aktivasi tertinggi pada grid</div></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Ambang heatmap — geser dan lihat sel yang memudar</h3>
+      <div class="ctl">
+        <div class="row"><label for="sl-gc-ambang">Ambang aktivasi</label><output id="ov-gc-ambang">0,30</output><input id="sl-gc-ambang" type="range" min="0" max="1" step="0.05" value="0.30"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:10px 0 0">Sel dengan aktivasi di bawah ambang digelapkan — seolah-olah model "tidak melihat" daerah itu. Naikkan ambang ke 0,80: hanya bercak terpanas yang tersisa. Itulah cara membaca heatmap: <b>yang terang adalah yang menentukan keputusan</b>, yang gelap diabaikan model.</p>
+    </div>
+    <div class="card teori">
+      <h3>Apa itu Grad-CAM, sebenarnya?</h3>
+      <p><b>Grad-CAM</b> (Selvaraju dkk., 2017) adalah penjelasan untuk <b>jaringan saraf konvolusional (CNN)</b> — model yang dipakai Bab 10 untuk citra medis. Caranya: lihat peta fitur di lapisan konvolusi terakhir, lalu timbang tiap peta dengan <b>gradien skor kelas terhadap peta itu</b> — peta yang gradiennya besar adalah peta yang paling memengaruhi keputusan. Hasilnya heatmap di atas citra asli: daerah yang "dilihat" model saat memutuskan.</p>
+      <p>Yang Anda lihat di atas adalah <b>analogi visual</b>, bukan Grad-CAM sungguhan: tidak ada CNN di halaman ini — peta aktivasi 8 × 8 dibuat dari rumus (dua elips paru + bercak + sedikit noise dengan seed tetap), dan skor kelas dihitung dari peta itu dengan rumus mainan: skor = sigmoid(4 · rata-rata + 2 · maksimum − 2,6) — rata-rata aktivasi ditambah bobot ekstra untuk titik terpanas, supaya temuan fokal (bercak) lebih berpengaruh daripada pola merata. Prinsipnya sama dengan Grad-CAM asli: <b>keputusan model bisa dilacak kembali ke daerah citra yang menyebabkannya</b>.</p>
+      <div class="note"><b>Eksperimen:</b> (1) Bandingkan Kasus 1 dan Kasus 2 — mengapa skor kelasnya berbeda, padahal keduanya "paru-paru"? (2) Naikkan ambang ke 0,90 pada Kasus 1 — sel mana yang tersisa, dan apakah letaknya masuk akal sebagai "bercak"? (3) Pikirkan: bila heatmap menunjukkan model melihat <i>pojok citra</i> (bukan paru-paru) saat memutuskan, apa yang salah dengan model itu?</div>
+      <div class="mis"><b>⚠️ Batasan yang jujur:</b> heatmap yang meyakinkan belum tentu heatmap yang benar. Grad-CAM menunjukkan <i>di mana</i> model melihat, bukan <i>apa</i> yang dipikirkannya — dan ada penelitian yang menunjukkan heatmap bisa tetap terlihat masuk akal bahkan pada model yang bobotnya diacak. Selalu uji penjelasan dengan eksperimen (mis. tutup daerah terang itu — apakah skornya jatuh?), jangan hanya percaya pada warnanya.</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 6: TEORI & KODE ================= -->
+  <section class="panel" id="panel-teori">
+    <div class="card teori">
+      <h3>Rumus Shapley — dengan kata sederhana</h3>
+      <div class="ref"><b>Kejujuran soal buku:</b> buku <i>Sistem Cerdas</i> <b>TIDAK punya pasal khusus tentang XAI</b>. XAI adalah <b>topik lanjutan</b> dari Bab 9 (Deep Learning), Bab 10 (CNN), dan Bab 12 (studi kasus) — ketiga bab itu mengajarkan modelnya, halaman ini mengajarkan cara <i>menjelaskan</i> modelnya. Semua penjelasan teknis di bawah ini merujuk pada makalah aslinya, bukan pada pasal buku.</div>
+      <h4>Nilai Shapley: rata-rata kontribusi marginal di semua urutan</h4>
+      <p>Bayangkan lima fitur antre untuk "menyumbang" ke prediksi, satu per satu. Fitur yang masuk belakangan melihat prediksi yang sudah hampir jadi, sehingga sumbangannya tampak kecil; fitur yang masuk duluan tampak besar — padahal itu hanya soal urutan antrean. Nilai Shapley menghilangkan bias urutan dengan cara yang adil: <b>coba semua urutan antrean yang mungkin</b> (untuk 5 fitur: 5! = 120 urutan), ukur berapa prediksi berubah saat fitur itu masuk antrean di tiap urutan, lalu <b>rata-ratakan</b>. Itulah kontribusi adil fitur itu.</p>
+      <div class="eq" data-plain="φᵢ = Σ [ |S|! · (n − |S| − 1)! / n! ] · [ v(S ∪ {i}) − v(S) ] &nbsp;—&nbsp; dijumlahkan atas semua kelompok S yang tidak mengandung i">$$ \phi_i = \sum_{S \subseteq N \setminus \{i\}} \frac{|S|!\,(n - |S| - 1)!}{n!}\;\Big[\,v(S \cup \{i\}) - v(S)\,\Big] $$</div>
+      <p>Di sini N adalah himpunan semua fitur (n = 5), S adalah kelompok fitur yang sudah "masuk" lebih dulu, dan v(S) adalah prediksi model bila hanya fitur di S yang diketahui (fitur lain diganti nilai acuannya). Selisih v(S ∪ {i}) − v(S) adalah <b>kontribusi marginal</b> fitur i saat bergabung dengan kelompok S; pecahan di depannya adalah bobot agar semua ukuran kelompok terwakili secara adil. Hasilnya punya empat sifat yang dijamin teori permainan kooperatif (Shapley, 1953): <b>efisiensi</b> (jumlah semua φᵢ + nilai dasar = prediksi akhir, persis), <b>simetri</b> (dua fitur yang selalu berkontribusi sama mendapat nilai sama), <b>dummy</b> (fitur yang tidak pernah mengubah apa pun mendapat nol), dan <b>aditivitas</b>.</p>
+      <h4>Mengapa 120 urutan itu penting — dan mengapa SHAP praktis?</h4>
+      <p>Menghitung semua urutan untuk 50 fitur tidak mungkin (50! urutan). Pustaka SHAP memakai jalan pintas yang terbukti: untuk model linear, nilai Shapley punya rumus tutup yang persis sama dengan yang dipakai tab Kontribusi Fitur di halaman ini (φᵢ = wᵢ·zᵢ); untuk model pohon ada algoritma TreeSHAP yang cepat; untuk model umum dipakai sampling acak atas urutan-urutan itu. Jadi diagram batang di halaman ini bukan "versi sederhana yang salah" — untuk model linear, ia <b>adalah</b> SHAP yang eksak.</p>
+      <h4>LIME dalam satu kalimat</h4>
+      <p>LIME (Ribeiro dkk., 2016) tidak menghitung kontribusi adil — ia <b>meniru model di sekitar satu titik</b> dengan model yang sederhana (biasanya garis lurus), lalu membaca penjelasan dari model tiruan itu. Kelebihannya: bisa dipakai pada model apa pun. Kelemahannya: penjelasannya hanya setia di dekat titik itu, dan hasilnya bergantung pada cara tetangga dibangkitkan.</p>
+      <h4>Counterfactual dalam satu kalimat</h4>
+      <p>Counterfactual (Wachter dkk., 2017) tidak menjelaskan <i>mengapa</i> keputusan ini keluar — ia menjawab <i>apa yang harus berubah</i> agar keluar keputusan lain, dengan perubahan sekecil mungkin. Ia adalah penjelasan yang paling dekat dengan tindakan.</p>
+    </div>
+    <div class="card">
+      <h3>Kode Python singkat — SHAP dan LIME pada model yang sama</h3>
+      <span class="lang">Python (shap, lime, scikit-learn — baris bernomor)</span>
+      <pre class="code" id="kode-py"></pre>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.7;margin:6px 0 0">Instalasi: <code>pip install shap lime scikit-learn</code>. Dua blok intinya: <code>shap.Explainer(model, X)</code> lalu panggil pada satu pasien — hasilnya kontribusi tiap fitur yang jumlahnya sama dengan prediksi minus nilai dasar; dan <code>LimeTabularExplainer</code> lalu <code>explain_instance</code> pada pasien yang sama — hasilnya bobot linear lokal. Pada model logistik, keduanya harus menunjuk fitur teratas yang sama — bila tidak, periksa lagi cara tetangga LIME dibangkitkan.</p>
+    </div>
+    <div class="card teori">
+      <h3>Latihan</h3>
+      <ol>
+        <li><b>Hitung dengan tangan.</b> Pasien: glukosa 160 mg/dL, BMI 28, usia 55 tahun, tekanan 140 mmHg, ada riwayat keluarga. Hitung z tiap fitur, kontribusi tiap fitur, logit, dan probabilitasnya (pakai tabel bobot di tab Demo). Fitur mana yang paling berpengaruh, dan apakah prediksinya risiko tinggi pada ambang 0,50?
+          <i>(z: 2,00; 1,00; 1,00; 1,00; 1,00. Kontribusi: 2,20; 0,80; 0,50; 0,60; 0,70. Logit = −1,20 + 4,80 = 3,60; p ≈ 97,3&nbsp;%. Paling berpengaruh: glukosa.)</i></li>
+        <li><b>Counterfactual dengan tangan.</b> Pasien pada soal 1 ingin keputusan berbalik menjadi risiko rendah (ambang 0,50) dengan mengubah <i>satu</i> fitur saja. Berapa glukosa harus diturunkan? Bandingkan dengan perubahan BMI yang dibutuhkan — mana yang lebih kecil secara relatif terhadap rentang fiturnya?
+          <i>(Butuh Δlogit = −3,60. Lewat glukosa: Δz = −3,60/1,10 = −3,27 → Δx = −98 poin (di luar rentang — mustahil dari 160). Lewat BMI: Δz = −4,50 → Δx = −22,5 poin (juga di luar rentang). Kesimpulan: pasien ini terlalu jauh dari ambang — satu fitur saja tidak cukup; itulah mengapa simulasi kadang menjawab "tidak ada perubahan satu fitur yang cukup".)</i></li>
+        <li><b>Uji kesetiaan LIME.</b> Di tab Metode Penjelasan, pilih LIME, lalu gerakkan slider glukosa dari 70 ke 200 dan amati R². Apakah R² tetap tinggi di semua titik? Mengapa pada model linear ini R² hampir selalu mendekati 1 — dan pada model apa R² akan jatuh?
+          <i>(Model linear dalam logit hampir lurus sempurna di sekitar titik mana pun, jadi garis lokal LIME hampir selalu setia. R² akan jatuh pada model yang berliku tajam di dekat titik itu — mis. pohon keputusan yang melompat di batas aturan, atau jaringan saraf dengan aktivasi tajam.)</i></li>
+      </ol>
+      <div class="note"><b>Kaitan dengan materi lain:</b> nilai Shapley berasal dari <b>teori permainan kooperatif</b> (Lloyd Shapley, 1953) — cara membagi hasil kerja sama secara adil. Ide yang sama muncul di ekonomi dan ilmu politik. LIME adalah contoh <b>model pengganti (surrogate model)</b>: model sederhana yang meniru model rumit di daerah kecil — prinsip yang sama dipakai saat kita menghampiri fungsi rumit dengan garis singgung di kalkulus.</div>
+      <div class="ref"><b>Rujukan teknis:</b> Lundberg, S. M. &amp; Lee, S.-I., "A Unified Approach to Interpreting Model Predictions" (SHAP), NeurIPS 2017; Ribeiro, M. T., Singh, S. &amp; Guestrin, C., "'Why Should I Trust You?': Explaining the Predictions of Any Classifier" (LIME), KDD 2016; Selvaraju, R. R. dkk., "Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization", ICCV 2017; Wachter, S., Mittelstadt, B. &amp; Russell, C., "Counterfactual Explanations without Opening the Black Box", Harvard Journal of Law &amp; Technology 2017; Shapley, L. S., "A Value for n-Person Games", 1953.</div>
+    </div>
+  </section>
+
+  <footer>
+    Sumber materi: <i>Sistem Cerdas</i> — Soegianto Soelistiono (2026), BAB 9 <i>Deep Learning</i>, BAB 10 <i>AI untuk Visi Komputer dan Citra Medis</i>, dan BAB 12 <i>Studi Kasus</i>.
+    Buku <i>Sistem Cerdas</i> <b>tidak memiliki pasal khusus tentang XAI</b> — XAI di halaman ini adalah topik lanjutan dari ketiga bab tersebut.
+    Rujukan teknis: Lundberg &amp; Lee (SHAP, 2017); Ribeiro dkk. (LIME, 2016); Selvaraju dkk. (Grad-CAM, 2017); Wachter dkk. (counterfactual, 2017).
+    Buku tersedia di folder <a href="https://drive.google.com/file/d/1tVV8Hb3390CdsKdNMR3PE1tEIR09t5XS/view" target="_blank" rel="noopener">Sistem Cerdas</a> di Google Drive.
+    Kolaborasi: <a href="https://soegi.my.id" target="_blank" rel="noopener">soegi.my.id</a>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = (n, d) => n.toFixed(d).replace('.', ',');
+const fmtSigned = (n, d) => (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(d).replace('.', ',');
+
+/* ============ MODEL MAINAN: regresi logistik, bobot tetap ============ */
+const FITUR = [
+  { key: 'glukosa',  label: 'Glukosa puasa',   unit: 'mg/dL',  min: 70,  max: 200, step: 1,   acuan: 100, skala: 30, w: 1.10 },
+  { key: 'bmi',      label: 'BMI',             unit: 'kg/m²',  min: 15,  max: 40,  step: 0.5, acuan: 23,  skala: 5,  w: 0.80 },
+  { key: 'usia',     label: 'Usia',            unit: 'tahun',  min: 20,  max: 80,  step: 1,   acuan: 40,  skala: 15, w: 0.50 },
+  { key: 'tekanan',  label: 'Tekanan darah',   unit: 'mmHg',   min: 90,  max: 180, step: 1,   acuan: 120, skala: 20, w: 0.60 },
+  { key: 'riwayat',  label: 'Riwayat keluarga',unit: '',       min: 0,   max: 1,   step: 1,   acuan: 0,   skala: 1,  w: 0.70 },
+];
+const W0 = -1.20;
+const state = { glukosa: 110, bmi: 26, usia: 45, tekanan: 125, riwayat: 0, thr: 0.50 };
+
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+function zOf(f, x) { return (x - f.acuan) / f.skala; }
+function logitOf(vals) {
+  let s = W0;
+  for (const f of FITUR) s += f.w * zOf(f, vals[f.key]);
+  return s;
+}
+function probOf(vals) { return sigmoid(logitOf(vals)); }
+/* kontribusi ala SHAP (eksak untuk model linear): phi_i = w_i * z_i */
+function kontribusi(vals) {
+  return FITUR.map(f => ({ f, z: zOf(f, vals[f.key]), phi: f.w * zOf(f, vals[f.key]) }));
+}
+
+/* ============ util RNG seed tetap ============ */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) { // Box-Muller
+  const u = Math.max(rng(), 1e-12), v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/* ============ DATA MAINAN: 20 pasien sintetis, seed tetap ============ */
+function bangkitkanData() {
+  const rng = mulberry32(20261128);
+  const data = [];
+  for (let i = 0; i < 20; i++) {
+    const v = {
+      glukosa: Math.round(Math.min(200, Math.max(70, 110 + gauss(rng) * 30))),
+      bmi: Math.round(Math.min(40, Math.max(15, 26 + gauss(rng) * 5)) * 2) / 2,
+      usia: Math.round(Math.min(80, Math.max(20, 45 + gauss(rng) * 14))),
+      tekanan: Math.round(Math.min(180, Math.max(90, 125 + gauss(rng) * 18))),
+      riwayat: rng() < 0.35 ? 1 : 0,
+    };
+    const p = probOf(v);
+    v.label = rng() < p ? 1 : 0;   // label diundi dari probabilitas model
+    v.p = p;
+    data.push(v);
+  }
+  return data;
+}
+const DATA = bangkitkanData();
+
+/* ============ MODEL PEMBANDING ============ */
+function pohonPrediksi(v) {
+  if (v.glukosa >= 126) return 1;
+  if (v.bmi >= 30 && v.usia >= 50) return 1;
+  if (v.tekanan >= 140 && v.riwayat === 1) return 1;
+  return 0;
+}
+/* jaringan saraf mini 2 lapis (3 unit tanh tersembunyi), bobot tetap */
+const NN_W1 = [ // [glukosa, bmi, usia, tekanan, riwayat] per unit tersembunyi
+  [0.80, 0.50, 0.30, 0.10, 0.20],
+  [0.10, 0.30, 0.10, 0.60, 0.70],
+  [0.50, -0.40, 0.20, 0.30, 0.10],
+];
+const NN_B1 = [-0.20, -0.10, 0.00];
+const NN_W2 = [1.20, 0.90, 0.60];
+const NN_B2 = -1.00;
+function nnProb(v) {
+  const z = FITUR.map(f => zOf(f, v[f.key]));
+  const h = NN_W1.map((w, j) => Math.tanh(w.reduce((s, wij, i) => s + wij * z[i], 0) + NN_B1[j]));
+  return sigmoid(h.reduce((s, hj, j) => s + NN_W2[j] * hj, 0) + NN_B2);
+}
+function akurasi(predFn) {
+  let benar = 0;
+  for (const v of DATA) if (predFn(v) === v.label) benar++;
+  return benar / DATA.length;
+}
+const AK_POHON = akurasi(pohonPrediksi);
+const AK_LOG = akurasi(v => (probOf(v) >= 0.5 ? 1 : 0));
+const AK_NN = akurasi(v => (nnProb(v) >= 0.5 ? 1 : 0));
+
+/* ============ RENDER: diagram batang ============ */
+function renderBars(el, items, maxAbs, fmtVal) {
+  el.innerHTML = items.map(it => {
+    const pct = maxAbs > 0 ? Math.abs(it.val) / maxAbs * 50 : 0;
+    const cls = it.cls || (it.val > 0 ? 'pos' : it.val < 0 ? 'neg' : 'neu');
+    const left = it.val >= 0 ? '50%' : (50 - pct) + '%';
+    const width = Math.max(it.val === 0 ? 0 : pct, it.val === 0 ? 0 : 1.2) + '%';
+    return '<div class="barrow"><div class="blab">' + it.label + '</div>' +
+      '<div class="bartrack"><div class="barfill ' + cls + '" style="left:' + left + ';width:' + width + '"></div></div>' +
+      '<div class="bval">' + fmtVal(it.val) + '</div></div>';
+  }).join('');
+}
+
+/* ============ COUNTERFACTUAL: perubahan minimal SATU fitur ============ */
+function counterfactual(vals, thr) {
+  const logitSkrg = logitOf(vals);
+  const logitAmb = Math.log(thr / (1 - thr));
+  const delta = logitAmb - logitSkrg;      // perubahan logit yang dibutuhkan (bertanda)
+  const hasil = [];
+  for (const f of FITUR) {
+    if (f.key === 'riwayat') continue;      // riwayat keluarga tidak bisa diubah
+    const dx = (delta / f.w) * f.skala;     // perubahan nilai fitur yang dibutuhkan
+    const baru = vals[f.key] + dx;
+    const bisa = baru >= f.min && baru <= f.max;
+    hasil.push({ f, dx, baru, bisa, jarak: Math.abs(dx) / (f.max - f.min) });
+  }
+  hasil.sort((a, b) => a.jarak - b.jarak);
+  return { delta, terbaik: hasil.find(h => h.bisa) || null, semua: hasil };
+}
+
+/* ============ LIME: regresi linear lokal berbobot, seed dari pasien ============ */
+function lime(vals) {
+  // seed dari nilai pasien (dibulatkan) supaya penjelasan bisa diulang
+  let seed = 987654321;
+  for (const f of FITUR) seed = (seed * 31 + Math.round(vals[f.key] * 10)) >>> 0;
+  const rng = mulberry32(seed);
+  const N = 80, SIGMA = 0.75;
+  const z0 = FITUR.map(f => zOf(f, vals[f.key]));
+  const X = [], y = [], w = [];
+  for (let s = 0; s < N; s++) {
+    const zt = z0.map(z => z + gauss(rng) * 0.5);
+    const vt = {};
+    FITUR.forEach((f, i) => { vt[f.key] = f.acuan + zt[i] * f.skala; });
+    const d2 = zt.reduce((a, zi, i) => a + (zi - z0[i]) * (zi - z0[i]), 0);
+    X.push([1].concat(zt));
+    y.push(probOf(vt));
+    w.push(Math.exp(-d2 / (2 * SIGMA * SIGMA)));
+  }
+  // weighted least squares: beta = (X'WX)^-1 X'Wy  (6x6, eliminasi Gauss)
+  const m = 6;
+  const A = Array.from({ length: m }, () => Array(m).fill(0));
+  const b = Array(m).fill(0);
+  for (let s = 0; s < N; s++) {
+    for (let i = 0; i < m; i++) {
+      b[i] += w[s] * X[s][i] * y[s];
+      for (let j = 0; j < m; j++) A[i][j] += w[s] * X[s][i] * X[s][j];
+    }
+  }
+  const M = A.map((row, i) => row.concat(b[i]));
+  for (let c = 0; c < m; c++) {
+    let piv = c;
+    for (let r = c + 1; r < m; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    const tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+    if (Math.abs(M[c][c]) < 1e-12) continue;
+    for (let r = 0; r < m; r++) {
+      if (r === c) continue;
+      const k = M[r][c] / M[c][c];
+      for (let j = c; j <= m; j++) M[r][j] -= k * M[c][j];
+    }
+  }
+  const beta = M.map((row, i) => Math.abs(row[i]) < 1e-12 ? 0 : row[m] / row[i]);
+  // R^2 berbobot
+  let yBar = 0, wSum = 0;
+  for (let s = 0; s < N; s++) { yBar += w[s] * y[s]; wSum += w[s]; }
+  yBar /= wSum;
+  let ssTot = 0, ssRes = 0;
+  for (let s = 0; s < N; s++) {
+    const yHat = X[s].reduce((a, x, i) => a + x * beta[i], 0);
+    ssTot += w[s] * (y[s] - yBar) * (y[s] - yBar);
+    ssRes += w[s] * (y[s] - yHat) * (y[s] - yHat);
+  }
+  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 1;
+  return { beta: beta.slice(1), r2 };
+}
+
+/* ============ GRAD-CAM: peta aktivasi 8x8 ============ */
+function petaGradcam(kasus) {
+  const rng = mulberry32(kasus === 0 ? 555111 : 777222);
+  const grid = [];
+  for (let r = 0; r < 8; r++) {
+    const baris = [];
+    for (let c = 0; c < 8; c++) {
+      // dua elips paru: kiri pusat (3.5, 2.0), kanan pusat (3.5, 5.5)
+      const dKiri = Math.pow((r - 3.5) / 2.6, 2) + Math.pow((c - 2.0) / 1.6, 2);
+      const dKanan = Math.pow((r - 3.5) / 2.6, 2) + Math.pow((c - 5.5) / 1.6, 2);
+      let a = 0.12 + 0.55 * Math.exp(-Math.min(dKiri, dKanan) * 1.4);
+      if (kasus === 0) { // bercak terang di paru kanan
+        const dBercak = Math.pow((r - 3.0) / 1.1, 2) + Math.pow((c - 5.5) / 1.1, 2);
+        a += 0.45 * Math.exp(-dBercak * 1.2);
+      }
+      a += (rng() - 0.5) * 0.10; // noise kecil, seed tetap
+      baris.push(Math.min(1, Math.max(0, a)));
+    }
+    grid.push(baris);
+  }
+  return grid;
+}
+const GC_GRID = [petaGradcam(0), petaGradcam(1)];
+let gcKasus = 0, gcAmbang = 0.30;
+function gcSkor(grid) {
+  let s = 0, maks = 0;
+  for (const baris of grid) for (const a of baris) { s += a; if (a > maks) maks = a; }
+  // skor kelas mainan: rata-rata aktivasi + bobot ekstra untuk titik terpanas
+  // (temuan fokal seperti bercak harus lebih berpengaruh daripada pola merata)
+  return sigmoid(4 * (s / 64) + 2 * maks - 2.6);
+}
+function warnaHeat(a) { // biru -> kuning -> merah
+  const t = Math.max(0, Math.min(1, a));
+  let r, g, b;
+  if (t < 0.5) { const u = t / 0.5; r = Math.round(30 + u * 210); g = Math.round(60 + u * 160); b = Math.round(200 - u * 140); }
+  else { const u = (t - 0.5) / 0.5; r = 240; g = Math.round(220 - u * 170); b = Math.round(60 - u * 50); }
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+function gambarGradcam() {
+  const cv = $('cv-gradcam');
+  const ctx = cv.getContext('2d');
+  const grid = GC_GRID[gcKasus];
+  const S = cv.width / 8;
+  ctx.fillStyle = '#0d0d0d'; ctx.fillRect(0, 0, cv.width, cv.height);
+  let diAtas = 0, maks = -1, maksSel = '';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const a = grid[r][c];
+    if (a >= gcAmbang) diAtas++;
+    if (a > maks) { maks = a; maksSel = 'baris ' + (r + 1) + ', kolom ' + (c + 1); }
+    ctx.fillStyle = a >= gcAmbang ? warnaHeat(a) : '#1e1e1c';
+    ctx.fillRect(c * S + 1, r * S + 1, S - 2, S - 2);
+    ctx.fillStyle = a >= gcAmbang ? 'rgba(0,0,0,0.75)' : '#55534d';
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(a.toFixed(2), c * S + S / 2, r * S + S / 2);
+  }
+  // garis luar paru skematis
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(2.5 * S, 4 * S, 1.7 * S, 2.7 * S, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(5.5 * S, 4 * S, 1.7 * S, 2.7 * S, 0, 0, Math.PI * 2); ctx.stroke();
+  const skor = gcSkor(grid);
+  $('st-gc-skor').textContent = fmt(skor * 100, 1) + ' %';
+  $('st-gc-keputusan').textContent = skor >= 0.5 ? 'Ada temuan' : 'Tidak ada temuan';
+  $('st-gc-sel').textContent = diAtas + ' / 64';
+  $('st-gc-panas').textContent = maksSel + ' (' + fmt(maks, 2) + ')';
+  $('gradcam-status').textContent = 'Kasus ' + (gcKasus + 1) + (gcKasus === 0 ? ' (bercak di paru kanan)' : ' (pola merata)') +
+    ': skor kelas "temuan" ' + fmt(skor * 100, 1) + ' % — ' + (skor >= 0.5 ? 'di atas ambang 0,50, jadi model memutuskan ADA temuan.' : 'di bawah ambang 0,50, jadi model memutuskan TIDAK ada temuan.') +
+    ' ' + diAtas + ' sel masih terlihat pada ambang heatmap ' + fmt(gcAmbang, 2) + '.';
+  window.__xai.gc = { kasus: gcKasus, skor: +skor.toFixed(4), diAtas, maks: +maks.toFixed(3) };
+}
+
+/* ============ UPDATE UTAMA ============ */
+function updateSemua() {
+  const vals = state;
+  const logit = logitOf(vals);
+  const p = sigmoid(logit);
+  const tinggi = p >= vals.thr;
+  const kont = kontribusi(vals);
+  const top = kont.slice().sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi))[0];
+  const cf = counterfactual(vals, vals.thr);
+
+  /* --- tab Demo --- */
+  $('pred-chip').textContent = tinggi ? 'Risiko Tinggi' : 'Risiko Rendah';
+  $('pred-chip').className = 'predchip ' + (tinggi ? 'tinggi' : 'rendah');
+  $('prob-fill').style.width = (p * 100).toFixed(1) + '%';
+  $('prob-thr').style.left = (vals.thr * 100) + '%';
+  $('prob-thr-lbl').style.left = (vals.thr * 100) + '%';
+  $('prob-thr-lbl').textContent = 'ambang ' + fmt(vals.thr, 2);
+  $('pred-teks').textContent = 'probabilitas ' + fmt(p * 100, 1) + ' % · logit ' + fmt(logit, 2);
+  $('demo-status').textContent = 'Pasien: glukosa ' + vals.glukosa + ' mg/dL, BMI ' + fmt(vals.bmi, 1) +
+    ', usia ' + vals.usia + ' tahun, tekanan ' + vals.tekanan + ' mmHg, riwayat keluarga ' +
+    (vals.riwayat ? 'ya' : 'tidak') + '. Skor logit ' + fmt(logit, 2) + ' → probabilitas ' +
+    fmt(p * 100, 1) + ' % — ' + (tinggi ? 'di atas' : 'di bawah') + ' ambang ' + fmt(vals.thr, 2) +
+    ', jadi prediksi: ' + (tinggi ? 'RISIKO TINGGI' : 'RISIKO RENDAH') + '.';
+  $('st-prediksi').textContent = tinggi ? 'Risiko Tinggi' : 'Risiko Rendah';
+  $('st-prob').textContent = fmt(p * 100, 1) + ' %';
+  $('st-top').textContent = top.f.label + ' (' + fmtSigned(top.phi, 2) + ')';
+  $('st-top-dlt').textContent = top.phi >= 0 ? 'mendorong risiko naik paling besar' : 'menekan risiko turun paling besar';
+  $('st-cf').textContent = cf.terbaik ? cf.terbaik.f.label + ' ' + fmtSigned(cf.terbaik.dx, 0) : 'tidak cukup';
+  $('st-cf-dlt').textContent = cf.terbaik
+    ? 'ubah ' + cf.terbaik.f.label.toLowerCase() + ' ' + fmt(Math.abs(cf.terbaik.dx), 0) + ' ' + cf.terbaik.f.unit + ' agar keputusan berbalik'
+    : 'tidak ada satu fitur pun yang cukup (dalam rentang slider) untuk membalik keputusan';
+
+  /* --- tab SHAP --- */
+  const maxAbs = Math.max.apply(null, kont.map(k => Math.abs(k.phi)).concat([0.01]));
+  const urut = kont.slice().sort((a, b) => Math.abs(b.phi) - Math.abs(a.phi));
+  renderBars($('shap-bars'), urut.map(k => ({
+    label: k.f.label, val: k.phi,
+  })), maxAbs, v => fmtSigned(v, 2));
+  $('shap-status').textContent = 'Fitur paling berpengaruh untuk pasien ini: ' + top.f.label +
+    ' (kontribusi ' + fmtSigned(top.phi, 2) + ' logit). Nilai dasar (semua fitur di acuan): logit ' +
+    fmt(W0, 2) + ' → probabilitas ' + fmt(sigmoid(W0) * 100, 1) + ' %. Jumlah semua kontribusi (' +
+    fmtSigned(kont.reduce((a, k) => a + k.phi, 0), 2) + ') + nilai dasar (' + fmt(W0, 2) + ') = logit akhir ' +
+    fmt(logit, 2) + ' → ' + fmt(p * 100, 1) + ' %.';
+  /* waterfall */
+  let kum = W0;
+  let wf = '<div class="bargrid">' +
+    '<div class="barrow"><div class="blab">Nilai dasar</div><div class="bartrack"><div class="barfill neu" style="left:50%;width:0%"></div></div><div class="bval">' + fmt(W0, 2) + '</div></div>';
+  const wfMax = Math.max.apply(null, kont.map(k => Math.abs(k.phi)).concat([Math.abs(W0), Math.abs(logit), 0.01]));
+  for (const k of urut) {
+    const dari = kum; kum += k.phi;
+    wf += '<div class="barrow"><div class="blab">' + k.f.label + ' ' + fmtSigned(k.phi, 2) + '</div>' +
+      '<div class="bartrack"><div class="barfill ' + (k.phi >= 0 ? 'pos' : 'neg') + '" style="left:' +
+      (50 + Math.min(dari, kum) / wfMax * 50).toFixed(1) + '%;width:' +
+      Math.max(Math.abs(k.phi) / wfMax * 50, 1.2).toFixed(1) + '%"></div></div>' +
+      '<div class="bval">' + fmt(kum, 2) + '</div></div>';
+  }
+  wf += '<div class="barrow"><div class="blab"><b>Skor akhir (logit)</b></div><div class="bartrack"><div class="barfill neu" style="left:50%;width:' +
+    Math.max(Math.abs(logit) / wfMax * 50, 1.2).toFixed(1) + '%"></div></div><div class="bval"><b>' + fmt(logit, 2) + '</b></div></div></div>';
+  wf += '<p style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;margin:8px 0 0">Skor akhir logit ' + fmt(logit, 2) +
+    ' → probabilitas <b style="color:var(--text-primary)">' + fmt(p * 100, 1) + ' %</b> → prediksi <b style="color:var(--text-primary)">' +
+    (tinggi ? 'RISIKO TINGGI' : 'RISIKO RENDAH') + '</b> (ambang ' + fmt(vals.thr, 2) + '). Kolom kanan menunjukkan skor kumulatif sesudah tiap fitur ditambahkan.</p>';
+  $('waterfall').innerHTML = wf;
+
+  /* --- tab Metode: SHAP global --- */
+  const rata = FITUR.map(f => {
+    let s = 0;
+    for (const v of DATA) s += Math.abs(f.w * zOf(f, v[f.key]));
+    return { label: f.label, val: s / DATA.length };
+  }).sort((a, b) => b.val - a.val);
+  const maxRata = Math.max.apply(null, rata.map(r => r.val).concat([0.01]));
+  renderBars($('shap-global-bars'), rata.map(r => ({ label: r.label, val: r.val, cls: 'neu' })), maxRata * 2, v => fmt(v, 2));
+  // catatan: renderBars memusatkan di 50%; untuk nilai non-negatif, geser batang ke kiri
+  document.querySelectorAll('#shap-global-bars .barfill').forEach((el, i) => {
+    el.style.left = '0%';
+    el.style.width = (rata[i].val / maxRata * 100).toFixed(1) + '%';
+  });
+
+  /* --- tab Metode: LIME (hitung ulang tiap perubahan) --- */
+  const lm = lime(vals);
+  const limeItems = FITUR.map((f, i) => ({ label: f.label, val: lm.beta[i] }))
+    .sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
+  const maxLime = Math.max.apply(null, limeItems.map(k => Math.abs(k.val)).concat([0.01]));
+  renderBars($('lime-bars'), limeItems, maxLime, v => fmtSigned(v, 3));
+  const limeTop = limeItems[0];
+  $('lime-status').textContent = 'Model linear lokal (80 tetangga, seed tetap): kemiringan terbesar ' + limeTop.label +
+    ' (' + fmtSigned(limeTop.val, 3) + ' per 1 simpangan baku). Kesetiaan R² = ' + fmt(lm.r2, 3) +
+    ' — ' + (lm.r2 >= 0.9 ? 'sangat setia: garis lurus lokal hampir persis meniru model.' :
+      lm.r2 >= 0.7 ? 'cukup setia: garis lurus lokal meniru model dengan baik.' :
+      'rendah: model terlalu berliku di sekitar titik ini untuk diringkas satu garis lurus — jangan terlalu percaya penjelasan ini.');
+
+  /* --- tab Metode: Counterfactual --- */
+  if (cf.terbaik) {
+    const t = cf.terbaik;
+    const arah = t.dx < 0 ? 'Turunkan' : 'Naikkan';
+    $('cf-utama').innerHTML = arah + ' <b>' + t.f.label.toLowerCase() + '</b> dari <b>' + fmt(vals[t.f.key], t.f.step < 1 ? 1 : 0) + ' ' + t.f.unit +
+      '</b> menjadi <b>' + fmt(t.baru, t.f.step < 1 ? 1 : 0) + ' ' + t.f.unit + '</b> (' + fmtSigned(t.dx, t.f.step < 1 ? 1 : 0) + ' ' + t.f.unit +
+      ') — keputusan berbalik menjadi <b>' + (tinggi ? 'RISIKO RENDAH' : 'RISIKO TINGGI') + '</b>. Jarak ternormalisasi: <b>' +
+      fmt(t.jarak, 3) + '</b> dari rentang fitur.';
+  } else {
+    $('cf-utama').innerHTML = 'Pasien ini <b>terlalu jauh dari ambang</b>: tidak ada satu fitur pun — dalam rentang slidernya — yang bila diubah sendirian cukup membalik keputusan. Perlu mengubah <b>dua fitur atau lebih</b> sekaligus.';
+  }
+  $('cf-tabel').innerHTML = '<tr><th>Fitur</th><th>Perubahan yang dibutuhkan</th><th>Nilai baru</th><th>Jarak (ternormalisasi)</th><th>Mungkin?</th></tr>' +
+    cf.semua.map(h => '<tr><td><b>' + h.f.label + '</b></td><td>' + fmtSigned(h.dx, h.f.step < 1 ? 1 : 0) + ' ' + h.f.unit +
+      '</td><td>' + fmt(h.baru, h.f.step < 1 ? 1 : 0) + ' ' + h.f.unit + '</td><td>' + fmt(h.jarak, 3) +
+      '</td><td>' + (h.bisa ? 'Ya' : 'Tidak — di luar rentang') + '</td></tr>').join('');
+
+  window.__xai = window.__xai || {};
+  Object.assign(window.__xai, {
+    logit: +logit.toFixed(4), prob: +p.toFixed(4), tinggi,
+    topFitur: top.f.key, topPhi: +top.phi.toFixed(3),
+    cfTerbaik: cf.terbaik ? { fitur: cf.terbaik.f.key, dx: +cf.terbaik.dx.toFixed(2), jarak: +cf.terbaik.jarak.toFixed(3) } : null,
+    limeR2: +lm.r2.toFixed(3),
+    akurasi: { pohon: AK_POHON, logistik: AK_LOG, saraf: AK_NN },
+  });
+  gambarGradcam();
+}
+
+/* ============ TAB TRANSPARAN: tabel akurasi + data (sekali saat muat) ============ */
+function renderTransparan() {
+  const pct = a => fmt(a * 100, 0) + ' % (' + Math.round(a * 20) + '/20)';
+  $('akurasi-tabel').innerHTML = '<tr><th>Model</th><th>Keterjelasan</th><th>Akurasi (20 pasien)</th><th>Yang bisa dijelaskan</th></tr>' +
+    '<tr><td><b>Pohon keputusan (4 aturan)</b></td><td>Transparan penuh — aturannya bisa dibaca</td><td>' + pct(AK_POHON) + '</td><td>Modelnya sendiri</td></tr>' +
+    '<tr><td><b>Regresi logistik</b></td><td>Sebagian — bobot terlihat, tapi perlu SHAP untuk per pasien</td><td>' + pct(AK_LOG) + '</td><td>Bobot + SHAP/LIME</td></tr>' +
+    '<tr><td><b>Jaringan saraf mini</b></td><td>Kotak hitam — hanya skor yang keluar</td><td>' + pct(AK_NN) + '</td><td>Hanya lewat penjelasan luar (SHAP/LIME)</td></tr>';
+  $('pohon-hasil').textContent = 'Pohon keputusan: ' + Math.round(AK_POHON * 20) + ' dari 20 pasien sintetis diprediksi benar (akurasi ' +
+    fmt(AK_POHON * 100, 0) + ' %). Setiap prediksi bisa ditelusuri ke aturan 1–4 di atas — coba periksa sendiri pada tabel data di bawah.';
+  $('nn-hasil').textContent = 'Jaringan saraf mini: ' + Math.round(AK_NN * 20) + ' dari 20 pasien diprediksi benar (akurasi ' +
+    fmt(AK_NN * 100, 0) + ' %). Regresi logistik pada data yang sama: ' + Math.round(AK_LOG * 20) + '/20 (' +
+    fmt(AK_LOG * 100, 0) + ' %). Bandingkan ketiganya pada tabel akurasi di bawah.';
+  let rows = '<tr><th>#</th><th>Glukosa</th><th>BMI</th><th>Usia</th><th>Tekanan</th><th>Riwayat</th><th>Label</th><th>Pohon</th><th>Logistik</th><th>Saraf</th></tr>';
+  DATA.forEach((v, i) => {
+    const pl = probOf(v) >= 0.5 ? 1 : 0, pn = nnProb(v) >= 0.5 ? 1 : 0, pt = pohonPrediksi(v);
+    const tandai = (pred) => pred === v.label ? (pred ? 'Tinggi' : 'Rendah') : (pred ? 'Tinggi ✗' : 'Rendah ✗');
+    rows += '<tr><td>' + (i + 1) + '</td><td>' + v.glukosa + '</td><td>' + fmt(v.bmi, 1) + '</td><td>' + v.usia +
+      '</td><td>' + v.tekanan + '</td><td>' + (v.riwayat ? 'Ya' : 'Tidak') + '</td><td><b>' + (v.label ? 'Tinggi' : 'Rendah') +
+      '</b></td><td>' + tandai(pt) + '</td><td>' + tandai(pl) + '</td><td>' + tandai(pn) + '</td></tr>';
+  });
+  $('data-tabel').innerHTML = rows;
+}
+
+/* ============ BLOK KODE BERNOMOR ============ */
+function renderBaris(preId, lines) {
+  $(preId).innerHTML = '<code>' + lines.map(([no, txt]) =>
+    '<span class="ln"><span class="no">' + no + '</span>' +
+    txt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+       .replace(/^(.*?)(#.*)$/, '$1<span class="cmt">$2</span>')
+       .replace(/\b(def|return|for|in|if|else|import|as|from|while|range|len|print)\b/g, '<b>$1</b>')
+    + '</span>').join('') + '</code>';
+}
+renderBaris('kode-py', [
+  [1,  'import shap, lime, lime.lime_tabular'],
+  [2,  'import numpy as np'],
+  [3,  'from sklearn.linear_model import LogisticRegression'],
+  [4,  ''],
+  [5,  '# X: data latih (n, 5), y: label 0/1; fitur: glukosa, bmi, usia, tekanan, riwayat'],
+  [6,  'model = LogisticRegression(max_iter=1000).fit(X, y)'],
+  [7,  ''],
+  [8,  '# --- SHAP: kontribusi tiap fitur untuk satu pasien ---'],
+  [9,  'penjelas = shap.Explainer(model, X)  # latar belakang = data latih'],
+  [10, 'nilai_shap = penjelas(X[:1])  # kontribusi 5 fitur, pasien pertama'],
+  [11, 'print(nilai_shap.values)  # jumlahnya = prediksi - nilai dasar'],
+  [12, 'shap.plots.waterfall(nilai_shap[0])'],
+  [13, ''],
+  [14, '# --- LIME: model linear lokal di sekitar satu pasien ---'],
+  [15, 'penjelas_lime = lime.lime_tabular.LimeTabularExplainer('],
+  [16, '    X, feature_names=["glukosa", "bmi", "usia", "tekanan", "riwayat"])'],
+  [17, 'penjelasan = penjelas_lime.explain_instance('],
+  [18, '    X[0], model.predict_proba, num_features=5)'],
+  [19, 'print(penjelasan.as_list())  # daftar (fitur, bobot lokal)'],
+]);
+
+/* ============ EVENT: TAB ============ */
+const TABS = [['tab-demo', 'panel-demo'], ['tab-shap', 'panel-shap'], ['tab-metode', 'panel-metode'],
+  ['tab-transparan', 'panel-transparan'], ['tab-gradcam', 'panel-gradcam'], ['tab-teori', 'panel-teori']];
+TABS.forEach(([tb, pn]) => {
+  $(tb).addEventListener('click', () => {
+    TABS.forEach(([t2, p2]) => {
+      $(t2).setAttribute('aria-selected', t2 === tb);
+      $(p2).classList.toggle('active', p2 === pn);
+    });
+    if (tb === 'tab-gradcam') gambarGradcam();
+  });
+});
+
+/* ============ EVENT: METODE (sub-tab) ============ */
+$('seg-metode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#seg-metode button').forEach(x => x.classList.toggle('on', x === b));
+  ['shap', 'lime', 'cf'].forEach(m =>
+    $('sub-' + m).classList.toggle('active', m === b.dataset.v));
+});
+
+/* ============ EVENT: SLIDER + SEGMENTED ============ */
+function bindSlider(slId, ovId, key, fmtD) {
+  $(slId).addEventListener('input', () => {
+    state[key] = parseFloat($(slId).value);
+    $(ovId).textContent = fmt(state[key], fmtD);
+    updateSemua();
+  });
+}
+bindSlider('sl-glukosa', 'ov-glukosa', 'glukosa', 0);
+bindSlider('sl-bmi', 'ov-bmi', 'bmi', 1);
+bindSlider('sl-usia', 'ov-usia', 'usia', 0);
+bindSlider('sl-tekanan', 'ov-tekanan', 'tekanan', 0);
+bindSlider('sl-ambang', 'ov-ambang', 'thr', 2);
+$('seg-riwayat').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.riwayat = parseInt(b.dataset.v, 10);
+  $('ov-riwayat').textContent = state.riwayat ? 'ya' : 'tidak';
+  document.querySelectorAll('#seg-riwayat button').forEach(x => x.classList.toggle('on', x === b));
+  updateSemua();
+});
+$('sl-gc-ambang').addEventListener('input', () => {
+  gcAmbang = parseFloat($('sl-gc-ambang').value);
+  $('ov-gc-ambang').textContent = fmt(gcAmbang, 2);
+  gambarGradcam();
+});
+$('seg-kasus').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  gcKasus = parseInt(b.dataset.v, 10);
+  document.querySelectorAll('#seg-kasus button').forEach(x => x.classList.toggle('on', x === b));
+  gambarGradcam();
+});
+function aturPasien(v) {
+  Object.assign(state, v);
+  $('sl-glukosa').value = state.glukosa; $('ov-glukosa').textContent = fmt(state.glukosa, 0);
+  $('sl-bmi').value = state.bmi; $('ov-bmi').textContent = fmt(state.bmi, 1);
+  $('sl-usia').value = state.usia; $('ov-usia').textContent = fmt(state.usia, 0);
+  $('sl-tekanan').value = state.tekanan; $('ov-tekanan').textContent = fmt(state.tekanan, 0);
+  $('ov-riwayat').textContent = state.riwayat ? 'ya' : 'tidak';
+  document.querySelectorAll('#seg-riwayat button').forEach(x => x.classList.toggle('on', parseInt(x.dataset.v, 10) === state.riwayat));
+  updateSemua();
+}
+$('btn-sehat').addEventListener('click', () => aturPasien({ glukosa: 90, bmi: 22, usia: 30, tekanan: 115, riwayat: 0 }));
+$('btn-berisiko').addEventListener('click', () => aturPasien({ glukosa: 160, bmi: 32, usia: 60, tekanan: 150, riwayat: 1 }));
+$('btn-batas').addEventListener('click', () => aturPasien({ glukosa: 126, bmi: 27, usia: 48, tekanan: 130, riwayat: 0 }));
+
+/* ---------- mulai ---------- */
+renderTransparan();
+updateSemua();
+
+window.addEventListener('load', () => {
+  if (window.renderMathInElement) {
+    renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+      throwOnError: false });
+  } else {
+    // KaTeX gagal dimuat (mis. luring): tampilkan rumus sebagai teks biasa
+    document.querySelectorAll('.eq[data-plain]').forEach(el => {
+      el.style.fontSize = '14px';
+      el.innerHTML = el.getAttribute('data-plain');
+    });
+  }
+});
+</script>
+<footer style="text-align:center;padding:24px 16px 32px">
+<p style="margin:0 0 10px">Mau mencoba dan mengubah sendiri kodenya?</p>
+<a href="index.html" download="simulasi-xai-penjelasan-ai.html" style="display:inline-block;padding:10px 18px;border:1px solid currentColor;border-radius:8px;text-decoration:none">Unduh kode sumber (index.html)</a>
+<p style="margin:10px 0 0;font-size:13px;opacity:.75">Satu berkas HTML saja — simpan, lalu buka di peramban, tanpa instalasi apa pun. Semua penjelasan dihitung di peramban ini, tanpa server.</p>
+</footer>
+</body>
+</html>
